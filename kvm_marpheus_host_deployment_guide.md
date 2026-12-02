@@ -1,10 +1,10 @@
-# Deploying the Morpheus Orchestration Clone on a Linux KVM Host
+# Deploying the Marpheus Orchestration Platform on a Linux KVM Host
 
-To turn your Morpheus Orchestration UI from a frontend simulation into a real virtualization controller on Linux, you need three layers:
+To turn your Marpheus Orchestration UI from a frontend simulation into a real virtualization controller on Linux, you need three layers:
 
 1. **Hypervisor Layer:** Ubuntu Server 24.04 LTS running **QEMU/KVM + libvirt** with a bridged network (`br0`) so VMs get real LAN/IPAM IP addresses.
 
-2. **Backend Orchestration API:** A lightweight **Node.js + Express** service that hosts your `morpheus-clone.html` UI and translates REST API calls into `virsh` / `virt-install` / `cloud-init` commands.
+2. **Backend Orchestration API:** A lightweight **Node.js + Express** service that hosts your `marpheus-clone.html` UI and translates REST API calls into `virsh` / `virt-install` / `cloud-init` commands.
 
 3. **Cloud-Init Image Pool:** Pre-cached QCOW2 cloud images so new instances boot in \~15 seconds.
 
@@ -34,7 +34,7 @@ sudo virsh list --all
 
 ## Step 2: Configure Bridged Networking (`br0`) & Storage Pools
 
-For provisioned VMs to receive reachable IPs on your network (matching the Morpheus IPAM behavior), configure a Linux bridge via Netplan.
+For provisioned VMs to receive reachable IPs on your network (matching the Marpheus IPAM behavior), configure a Linux bridge via Netplan.
 
 Edit `/etc/netplan/01-netcfg.yaml` (replace `eno1` with your physical NIC name):
 
@@ -55,35 +55,35 @@ network:
 
 ```
 
-Apply the bridge and create a dedicated storage directory for Morpheus VM disks and cloud images:
+Apply the bridge and create a dedicated storage directory for Marpheus VM disks and cloud images:
 
 ```
 sudo netplan apply
 
-# Create Morpheus KVM storage directories
-sudo mkdir -p /var/lib/libvirt/morpheus/{images,instances,cloud-init}
-sudo chown -R $USER:libvirt /var/lib/libvirt/morpheus
+# Create Marpheus KVM storage directories
+sudo mkdir -p /var/lib/libvirt/marpheus/{images,instances,cloud-init}
+sudo chown -R $USER:libvirt /var/lib/libvirt/marpheus
 
 # Download Ubuntu 24.04 Cloud Image as your base template
-wget -O /var/lib/libvirt/morpheus/images/ubuntu-24.04-base.qcow2 \
+wget -O /var/lib/libvirt/marpheus/images/ubuntu-24.04-base.qcow2 \
   https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
 
 ```
 
 ## Step 3: Create the Node.js KVM Orchestration Backend
 
-Create a project directory `/opt/morpheus-kvm` and place your `morpheus-clone.html` inside `/opt/morpheus-kvm/public/index.html`.
+Create a project directory `/opt/marpheus-kvm` and place your `marpheus-clone.html` inside `/opt/marpheus-kvm/public/index.html`.
 
 ```
-sudo mkdir -p /opt/morpheus-kvm/public
-sudo chown -R $USER:$USER /opt/morpheus-kvm
-cd /opt/morpheus-kvm
+sudo mkdir -p /opt/marpheus-kvm/public
+sudo chown -R $USER:$USER /opt/marpheus-kvm
+cd /opt/marpheus-kvm
 npm init -y
 npm install express cors
 
 ```
 
-Create `/opt/morpheus-kvm/server.js` to serve the UI and execute real KVM provisioning, power state changes, and teardown:
+Create `/opt/marpheus-kvm/server.js` to serve the UI and execute real KVM provisioning, power state changes, and teardown:
 
 ```
 const express = require('express');
@@ -97,9 +97,9 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-const BASE_IMG = '/var/lib/libvirt/morpheus/images/ubuntu-24.04-base.qcow2';
-const INST_DIR = '/var/lib/libvirt/morpheus/instances';
-const INIT_DIR = '/var/lib/libvirt/morpheus/cloud-init';
+const BASE_IMG = '/var/lib/libvirt/marpheus/images/ubuntu-24.04-base.qcow2';
+const INST_DIR = '/var/lib/libvirt/marpheus/instances';
+const INIT_DIR = '/var/lib/libvirt/marpheus/cloud-init';
 
 // Helper to run shell commands safely
 const runCmd = (cmd) => new Promise((resolve, reject) => {
@@ -155,12 +155,12 @@ app.post('/api/instances', async (req, res) => {
 hostname: ${safeName}
 manage_etc_hosts: true
 users:
-  - name: morpheus
+  - name: marpheus
     sudo: ALL=(ALL) NOPASSWD:ALL
     groups: users, admin
     shell: /bin/bash
     lock_passwd: false
-    plain_text_passwd: 'Morpheus123!'
+    plain_text_passwd: 'Marpheus123!'
 ssh_pwauth: true
 packages:
   - qemu-guest-agent
@@ -216,25 +216,25 @@ app.delete('/api/instances/:name', async (req, res) => {
 });
 
 app.listen(8080, '0.0.0.0', () => {
-    console.log('Morpheus KVM Orchestrator running on http://0.0.0.0:8080');
+    console.log('Marpheus KVM Orchestrator running on http://0.0.0.0:8080');
 });
 
 ```
 
 ## Step 4: Run as a Systemd Service & Secure with Nginx
 
-Create `/etc/systemd/system/morpheus-kvm.service` so the orchestrator starts automatically on boot:
+Create `/etc/systemd/system/marpheus-kvm.service` so the orchestrator starts automatically on boot:
 
 ```
 [Unit]
-Description=Morpheus KVM Orchestration Portal
+Description=Marpheus KVM Orchestration Portal
 After=network.target libvirtd.service
 
 [Service]
 Type=simple
 User=root
-WorkingDirectory=/opt/morpheus-kvm
-ExecStart=/usr/bin/node /opt/morpheus-kvm/server.js
+WorkingDirectory=/opt/marpheus-kvm
+ExecStart=/usr/bin/node /opt/marpheus-kvm/server.js
 Restart=always
 
 [Install]
@@ -246,13 +246,13 @@ Enable and start the service:
 
 ```
 sudo systemctl daemon-reload
-sudo systemctl enable --now morpheus-kvm
+sudo systemctl enable --now marpheus-kvm
 
 ```
 
 ## Step 5: Connect the Frontend UI to the KVM API
 
-In your `morpheus-clone.html`, update the `submitProvisioning()`, `togglePowerState()`, and `deleteInstance()` functions to call your new local endpoints (`/api/instances`):
+In your `marpheus-clone.html`, update the `submitProvisioning()`, `togglePowerState()`, and `deleteInstance()` functions to call your new local endpoints (`/api/instances`):
 
 * **`GET /api/instances`** $\rightarrow$ Fetches live `virsh list --all` VMs and IP addresses.
 
