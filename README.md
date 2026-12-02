@@ -2,6 +2,8 @@
 
 A self-contained hybrid cloud management and orchestration web portal called **Marpheus**, paired with an automated **Debian 13 + KVM/libvirt** virtualization backend.
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 ---
 
 ## Project Overview
