@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morpheus | Hybrid Cloud Orchestration & Management</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        morpheus: {
+                            950: '#0b0e14',
+                            900: '#111622',
+                            850: '#161d2d',
+                            800: '#1e2738',
+                            700: '#2a364d',
+                            accent: '#00a8e8', // Morpheus Cyan/Blue
+                            accentHover: '#0086ba',
+                            teal: '#14b8a6',
+                            purple: '#8b5cf6'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for Enterprise Dark UI */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #111622;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a364d;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00a8e8;
+        }
+        .glass-panel {
+            background: rgba(22, 29, 45, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .pulse-dot {
+            animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(20, 184, 166, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(20, 184, 166, 0); }
+        }
+    </style>
+</head>
+<body class="bg-morpheus-950 text-slate-200 font-sans antialiased selection:bg-morpheus-accent selection:text-white overflow-x-hidden">
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Main Layout Wrapper -->
+    <div class="flex h-screen overflow-hidden">
+        
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden backdrop-blur-sm"></div>
+
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-morpheus-900 border-r border-slate-800/80 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 flex flex-col justify-between">
+            <div>
+                <!-- Brand Header -->
+                <div class="h-16 flex items-center justify-between px-5 border-b border-slate-800/80">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-morpheus-accent to-morpheus-teal flex items-center justify-center shadow-lg shadow-morpheus-accent/20">
+                            <i class="fa-solid fa-cubes text-white text-sm"></i>
+                        </div>
+                        <div>
+                            <span class="font-bold text-lg tracking-tight text-white">MORPHEUS</span>
+                            <span class="block text-[10px] uppercase tracking-widest text-morpheus-accent font-semibold -mt-1">Orchestrator v7.0</span>
+                        </div>
+                    </div>
+                    <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white p-2">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- Navigation Menu -->
+                <nav class="p-3 space-y-1 overflow-y-auto max-h-[calc(100vh-140px)]">
+                    <div class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Operations</div>
+                    
+                    <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium bg-morpheus-accent/15 text-morpheus-accent border border-morpheus-accent/30 transition-all">
+                        <i class="fa-solid fa-gauge-high w-5 text-center"></i>
+                        <span>Dashboard</span>
+                    </button>
+
+                    <button onclick="switchTab('provisioning')" id="nav-provisioning" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-morpheus-800 transition-all">
+                        <div class="flex items-center gap-3">
+                            <i class="fa-solid fa-server w-5 text-center"></i>
+                            <span>Provisioning</span>
+                        </div>
+                        <span id="instance-badge" class="bg-morpheus-800 text-slate-300 text-xs px-2 py-0.5 rounded-full">6</span>
+                    </button>
+
+                    <button onclick="switchTab('catalog')" id="nav-catalog" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-morpheus-800 transition-all">
+                        <i class="fa-solid fa-store w-5 text-center"></i>
+                        <span>Service Catalog</span>
+                    </button>
+
+                    <div class="px-3 pt-4 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Automation & Infra</div>
+
+                    <button onclick="switchTab('automation')" id="nav-automation" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-morpheus-800 transition-all">
+                        <i class="fa-solid fa-diagram-project w-5 text-center"></i>
+                        <span>Workflows & Tasks</span>
+                    </button>
+
+                    <button onclick="switchTab('infrastructure')" id="nav-infrastructure" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-morpheus-800 transition-all">
+                        <i class="fa-solid fa-cloud w-5 text-center"></i>
+                        <span>Clouds & Clusters</span>
+                    </button>
+
+                    <button onclick="switchTab('finops')" id="nav-finops" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-morpheus-800 transition-all">
+                        <i class="fa-solid fa-chart-pie w-5 text-center"></i>
+                        <span>FinOps & Analytics</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Tenant / User Footer -->
+            <div class="p-4 border-t border-slate-800/80 bg-morpheus-950/40">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-morpheus-800 border border-slate-700 flex items-center justify-center text-morpheus-teal font-bold text-sm">
+                        AD
+                    </div>
+                    <div class="overflow-hidden">
+                        <p class="text-sm font-medium text-white truncate">Admin Architect</p>
+                        <p class="text-xs text-slate-400 truncate">Tenant: Global-Prod</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+            
+            <!-- Top Header Bar -->
+            <header class="h-16 bg-morpheus-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 lg:px-8 flex items-center justify-between gap-4 z-20">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-morpheus-800">
+                        <i class="fa-solid fa-bars text-lg"></i>
+                    </button>
+                    <!-- Breadcrumb / Page Title -->
+                    <div class="flex items-center gap-2 text-sm">
+                        <span class="text-slate-500 hidden sm:inline">Platform</span>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-600 hidden sm:inline"></i>
+                        <h1 id="header-title" class="font-semibold text-white text-base sm:text-lg">Operations Dashboard</h1>
+                    </div>
+                </div>
+
+                <!-- Right Global Actions -->
+                <div class="flex items-center gap-2 sm:gap-4">
+                    <!-- Cloud Filter Pill -->
+                    <div class="hidden md:flex items-center bg-morpheus-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot mr-2"></span>
+                        <span class="text-slate-400 mr-1">Clouds:</span>
+                        <span class="text-white font-medium">4 Connected</span>
+                    </div>
+
+                    <!-- Primary Provision CTA -->
+                    <button onclick="openProvisionModal()" class="bg-morpheus-accent hover:bg-morpheus-accentHover text-white font-medium text-xs sm:text-sm px-3.5 py-2 rounded-lg shadow-lg shadow-morpheus-accent/25 flex items-center gap-2 transition-all active:scale-95">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Provision Instance</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Scrollable View Container -->
+            <main class="flex-1 overflow-y-auto p-4 lg:p-8 space-y-6" id="main-scroll">
+
+                <!-- ==================== TAB 1: DASHBOARD ==================== -->
+                <section id="view-dashboard" class="view-section space-y-6">
+                    
+                    <!-- Top KPI Metrics Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                        <div class="glass-panel rounded-xl p-5 flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Active Instances</p>
+                                <h3 id="kpi-instances" class="text-2xl sm:text-3xl font-bold text-white mt-1">6</h3>
+                                <p class="text-xs text-emerald-400 mt-1 flex items-center gap-1">
+                                    <i class="fa-solid fa-arrow-trend-up"></i> 99.98% Healthy
+                                </p>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-morpheus-accent/15 text-morpheus-accent flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-server"></i>
+                            </div>
+                        </div>
+
+                        <div class="glass-panel rounded-xl p-5 flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-medium uppercase tracking-wider text-slate-400">vCPU / RAM Allocation</p>
+                                <h3 id="kpi-compute" class="text-2xl sm:text-3xl font-bold text-white mt-1">48 <span class="text-sm font-normal text-slate-400">vCPU</span></h3>
+                                <p id="kpi-ram" class="text-xs text-slate-400 mt-1">164 GB Memory Reserved</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-microchip"></i>
+                            </div>
+                        </div>
+
+                        <div class="glass-panel rounded-xl p-5 flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Est. Monthly Spend</p>
+                                <h3 id="kpi-cost" class="text-2xl sm:text-3xl font-bold text-white mt-1">$1,420</h3>
+                                <p class="text-xs text-teal-400 mt-1 flex items-center gap-1">
+                                    <i class="fa-solid fa-piggy-bank"></i> 18% Saved via Power Schedules
+                                </p>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-teal-500/15 text-teal-400 flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-dollar-sign"></i>
+                            </div>
+                        </div>
+
+                        <div class="glass-panel rounded-xl p-5 flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Automation Runs (24h)</p>
+                                <h3 id="kpi-runs" class="text-2xl sm:text-3xl font-bold text-white mt-1">142</h3>
+                                <p class="text-xs text-slate-400 mt-1">Ansible, Terraform & Bash</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-bolt"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cloud Footprint & Recent Activity Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Hybrid Cloud Distribution -->
+                        <div class="glass-panel rounded-xl p-5 lg:col-span-2 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <h2 class="font-semibold text-white text-base">Hybrid Cloud Footprint</h2>
+                                    <p class="text-xs text-slate-400">Real-time workload distribution across connected zones</p>
+                                </div>
+                                <button onclick="switchTab('infrastructure')" class="text-xs text-morpheus-accent hover:underline">Manage Clouds &rarr;</button>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="dashboard-clouds-grid">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Live Orchestration Stream -->
+                        <div class="glass-panel rounded-xl p-5 flex flex-col">
+                            <div class="flex items-center justify-between mb-4">
+                                <h2 class="font-semibold text-white text-base">Live Orchestration Log</h2>
+                                <span class="text-[11px] bg-morpheus-800 text-morpheus-teal px-2 py-0.5 rounded font-mono">REALTIME</span>
+                            </div>
+                            <div id="activity-feed" class="space-y-3 overflow-y-auto max-h-72 pr-1 text-xs">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Instances Preview -->
+                    <div class="glass-panel rounded-xl p-5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h2 class="font-semibold text-white text-base">Managed Workloads</h2>
+                                <p class="text-xs text-slate-400">Quick lifecycle controls, console access, and health telemetry</p>
+                            </div>
+                            <button onclick="switchTab('provisioning')" class="text-xs bg-morpheus-800 hover:bg-morpheus-700 text-white px-3 py-1.5 rounded-lg self-start sm:self-auto transition">
+                                View All Instances
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                                        <th class="py-3 px-3">Instance Name</th>
+                                        <th class="py-3 px-3">Cloud / Zone</th>
+                                        <th class="py-3 px-3">Technology</th>
+                                        <th class="py-3 px-3">IP Address</th>
+                                        <th class="py-3 px-3">Status</th>
+                                        <th class="py-3 px-3 text-right">Cost/Mo</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-instances-tbody" class="divide-y divide-slate-800/60 text-sm">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== TAB 2: PROVISIONING (INSTANCES) ==================== -->
+                <section id="view-provisioning" class="view-section hidden space-y-6">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 glass-panel p-4 rounded-xl">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <div class="relative">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+                                <input type="text" id="instance-search" onkeyup="renderInstancesTable()" placeholder="Filter instances..." class="bg-morpheus-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-sm text-white focus:outline-none focus:border-morpheus-accent w-48 sm:w-64">
+                            </div>
+                            <select id="cloud-filter" onchange="renderInstancesTable()" class="bg-morpheus-950 border border-slate-800 rounded-lg px-3 py-1.5 text-sm text-slate-300 focus:outline-none focus:border-morpheus-accent">
+                                <option value="ALL">All Clouds</option>
+                                <option value="AWS US-East">AWS US-East</option>
+                                <option value="VMware vSphere">VMware vSphere</option>
+                                <option value="Azure West-EU">Azure West-EU</option>
+                                <option value="On-Prem K8s">On-Prem K8s</option>
+                            </select>
+                        </div>
+                        <button onclick="openProvisionModal()" class="bg-morpheus-accent hover:bg-morpheus-accentHover text-white text-sm font-medium px-4 py-2 rounded-lg flex items-center gap-2 self-start md:self-auto">
+                            <i class="fa-solid fa-plus"></i> Add Instance
+                        </button>
+                    </div>
+
+                    <div class="glass-panel rounded-xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-morpheus-900/80 border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                                        <th class="py-3.5 px-4">Name & Environment</th>
+                                        <th class="py-3.5 px-4">Cloud Provider</th>
+                                        <th class="py-3.5 px-4">Layout / Spec</th>
+                                        <th class="py-3.5 px-4">Network IP</th>
+                                        <th class="py-3.5 px-4">Status</th>
+                                        <th class="py-3.5 px-4">Est. Cost</th>
+                                        <th class="py-3.5 px-4 text-right">Lifecycle Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="full-instances-tbody" class="divide-y divide-slate-800/70 text-sm">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== TAB 3: SERVICE CATALOG ==================== -->
+                <section id="view-catalog" class="view-section hidden space-y-6">
+                    <div class="glass-panel p-5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-lg font-semibold text-white">Self-Service Blueprint Catalog</h2>
+                            <p class="text-xs text-slate-400">Deploy pre-approved single VMs, multi-tier apps, or Kubernetes clusters with automated Day-2 governance.</p>
+                        </div>
+                        <span class="text-xs bg-morpheus-accent/15 text-morpheus-accent border border-morpheus-accent/30 px-3 py-1.5 rounded-lg font-medium self-start sm:self-auto">
+                            RBAC Policy: Self-Service Enabled
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" id="catalog-grid">
+                        <!-- Populated via JS -->
+                    </div>
+                </section>
+
+                <!-- ==================== TAB 4: WORKFLOWS & TASKS ==================== -->
+                <section id="view-automation" class="view-section hidden space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Workflow List -->
+                        <div class="glass-panel rounded-xl p-5 lg:col-span-2 space-y-4">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h2 class="text-base font-semibold text-white">Provisioning & Operational Workflows</h2>
+                                    <p class="text-xs text-slate-400">Chain Ansible playbooks, Terraform templates, Python, and Shell tasks across phases.</p>
+                                </div>
+                            </div>
+
+                            <div class="space-y-3" id="workflows-list">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Live Console Output for Workflow Execution -->
+                        <div class="glass-panel rounded-xl p-5 flex flex-col">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-sm font-semibold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-terminal text-morpheus-teal"></i> Task Execution Console
+                                </span>
+                                <button onclick="clearConsole()" class="text-xs text-slate-400 hover:text-white">Clear</button>
+                            </div>
+                            <div id="workflow-console" class="bg-morpheus-950 border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-400 h-80 overflow-y-auto space-y-1.5 leading-relaxed">
+                                <div class="text-slate-500"># Ready. Select a workflow on the left and click "Execute" to simulate orchestration pipeline...</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== TAB 5: CLOUDS & CLUSTERS ==================== -->
+                <section id="view-infrastructure" class="view-section hidden space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="clouds-detail-grid">
+                        <!-- Populated via JS -->
+                    </div>
+                </section>
+
+                <!-- ==================== TAB 6: FINOPS & ANALYTICS ==================== -->
+                <section id="view-finops" class="view-section hidden space-y-6">
+                    <div class="glass-panel rounded-xl p-6">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                            <div>
+                                <h2 class="text-lg font-semibold text-white">Multi-Cloud Cost & Guidance Engine</h2>
+                                <p class="text-xs text-slate-400">Normalized billing comparison and automated right-sizing recommendations.</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs text-slate-400 block">Projected Monthly Total</span>
+                                <span id="finops-total" class="text-2xl font-bold text-morpheus-teal">$1,420.00</span>
+                            </div>
+                        </div>
+
+                        <!-- Cost Breakdown Bars -->
+                        <div id="finops-bars" class="space-y-4 mb-8">
+                            <!-- Populated via JS -->
+                        </div>
+
+                        <!-- Right-sizing Guidance Cards -->
+                        <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i> Morpheus Optimization Guidance
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="guidance-cards">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- ==================== PROVISIONING WIZARD MODAL ==================== -->
+    <div id="provision-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-morpheus-900 border border-slate-700 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden animate-fade-in">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 bg-morpheus-850 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-md bg-morpheus-accent/20 text-morpheus-accent flex items-center justify-center">
+                        <i class="fa-solid fa-rocket text-xs"></i>
+                    </div>
+                    <h3 class="font-semibold text-white">Provision Workload Wizard</h3>
+                </div>
+                <button onclick="closeProvisionModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Stepper Indicator -->
+            <div class="grid grid-cols-3 border-b border-slate-800 bg-morpheus-950/60 text-xs font-medium">
+                <div id="step-ind-1" class="py-2.5 px-4 text-center border-b-2 border-morpheus-accent text-morpheus-accent">1. Type & Cloud</div>
+                <div id="step-ind-2" class="py-2.5 px-4 text-center border-b-2 border-transparent text-slate-500">2. Configure Spec</div>
+                <div id="step-ind-3" class="py-2.5 px-4 text-center border-b-2 border-transparent text-slate-500">3. Automation & Review</div>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 space-y-5 max-h-[70vh] overflow-y-auto">
+                
+                <!-- Wizard Step 1 -->
+                <div id="wizard-step-1" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Instance Name *</label>
+                        <input type="text" id="prov-name" placeholder="e.g., prod-payment-api-03" class="w-full bg-morpheus-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-morpheus-accent">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1.5">Target Cloud Zone</label>
+                            <select id="prov-cloud" onchange="updateWizardEstimate()" class="w-full bg-morpheus-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-morpheus-accent">
+                                <option value="AWS US-East">AWS US-East (Virginia)</option>
+                                <option value="VMware vSphere">VMware vSphere (Private DC)</option>
+                                <option value="Azure West-EU">Azure West-EU (Netherlands)</option>
+                                <option value="On-Prem K8s">On-Prem Kubernetes Cluster</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1.5">Environment Tag</label>
+                            <select id="prov-env" class="w-full bg-morpheus-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-morpheus-accent">
+                                <option value="Production">Production</option>
+                                <option value="Staging">Staging</option>
+                                <option value="Development">Development</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Workload Technology</label>
+                        <select id="prov-tech" class="w-full bg-morpheus-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-morpheus-accent">
+                            <option value="Ubuntu 24.04 LTS">Ubuntu 24.04 LTS (Hardened CIS)</option>
+                            <option value="RHEL 9 Enterprise">Red Hat Enterprise Linux 9</option>
+                            <option value="PostgreSQL 16 HA">PostgreSQL 16 High-Availability</option>
+                            <option value="NGINX Ingress Node">NGINX Reverse Proxy / Ingress</option>
+                            <option value="Docker Swarm / K8s Worker">Kubernetes Worker Node v1.30</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Wizard Step 2 -->
+                <div id="wizard-step-2" class="hidden space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Compute Plan Size</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="plan-selector">
+                            <label class="cursor-pointer border border-morpheus-accent bg-morpheus-accent/10 rounded-xl p-3 flex flex-col">
+                                <input type="radio" name="prov-plan" value="small" checked onchange="updateWizardEstimate()" class="hidden">
+                                <span class="text-xs font-bold text-white">S1 - Standard</span>
+                                <span class="text-xs text-slate-400 mt-1">2 vCPU / 4 GB RAM</span>
+                                <span class="text-sm font-semibold text-morpheus-teal mt-2">$45 / mo</span>
+                            </label>
+                            <label class="cursor-pointer border border-slate-700 bg-morpheus-950 hover:border-slate-500 rounded-xl p-3 flex flex-col">
+                                <input type="radio" name="prov-plan" value="medium" onchange="updateWizardEstimate()" class="hidden">
+                                <span class="text-xs font-bold text-white">M2 - Performance</span>
+                                <span class="text-xs text-slate-400 mt-1">4 vCPU / 16 GB RAM</span>
+                                <span class="text-sm font-semibold text-morpheus-teal mt-2">$120 / mo</span>
+                            </label>
+                            <label class="cursor-pointer border border-slate-700 bg-morpheus-950 hover:border-slate-500 rounded-xl p-3 flex flex-col">
+                                <input type="radio" name="prov-plan" value="large" onchange="updateWizardEstimate()" class="hidden">
+                                <span class="text-xs font-bold text-white">L4 - Compute Opt</span>
+                                <span class="text-xs text-slate-400 mt-1">8 vCPU / 32 GB RAM</span>
+                                <span class="text-sm font-semibold text-morpheus-teal mt-2">$260 / mo</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1.5">Network / IPAM Pool</label>
+                            <select id="prov-network" class="w-full bg-morpheus-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white">
+                                <option>Morpheus Internal IPAM (10.240.x.x)</option>
+                                <option>Infoblox Enterprise DNS/DHCP</option>
+                                <option>AWS VPC Public Subnet</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1.5">Power Schedule Policy</label>
+                            <select id="prov-schedule" class="w-full bg-morpheus-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white">
+                                <option>Always On (24/7 SLA)</option>
+                                <option>Weekday Business Hours (Saves 45%)</option>
+                                <option>Auto-Shutdown After 8 Hours</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Wizard Step 3 -->
+                <div id="wizard-step-3" class="hidden space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Day-1 Post-Provisioning Workflow</label>
+                        <select id="prov-workflow" class="w-full bg-morpheus-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white">
+                            <option value="CIS Security Hardening + CrowdStrike Agent">CIS Security Hardening + CrowdStrike Agent</option>
+                            <option value="Ansible Web Stack + Datadog APM">Ansible Web Stack + Datadog APM</option>
+                            <option value="ServiceNow CMDB Registration Only">ServiceNow CMDB Registration Only</option>
+                        </select>
+                    </div>
+
+                    <div class="bg-morpheus-950 border border-slate-800 rounded-xl p-4 space-y-2 text-xs">
+                        <div class="text-slate-400 uppercase tracking-wider font-semibold mb-2">Deployment Summary</div>
+                        <div class="flex justify-between"><span class="text-slate-400">Hostname:</span> <span id="rev-name" class="text-white font-mono">-</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Target Cloud:</span> <span id="rev-cloud" class="text-white">-</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Tech Stack:</span> <span id="rev-tech" class="text-white">-</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Compute Spec:</span> <span id="rev-spec" class="text-white">-</span></div>
+                        <div class="flex justify-between pt-2 border-t border-slate-800"><span class="text-slate-300 font-medium">Estimated Monthly Cost:</span> <span id="rev-cost" class="text-morpheus-teal font-bold text-sm">$45.00/mo</span></div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-4 bg-morpheus-850 border-t border-slate-800 flex items-center justify-between">
+                <button id="wiz-back-btn" onclick="wizardPrev()" class="hidden px-4 py-2 rounded-lg text-sm text-slate-300 hover:text-white bg-morpheus-800">
+                    &larr; Back
+                </button>
+                <div class="ml-auto flex items-center gap-3">
+                    <button onclick="closeProvisionModal()" class="px-4 py-2 rounded-lg text-sm text-slate-400 hover:text-white">Cancel</button>
+                    <button id="wiz-next-btn" onclick="wizardNext()" class="px-5 py-2 rounded-lg text-sm font-medium bg-morpheus-accent hover:bg-morpheus-accentHover text-white shadow-lg shadow-morpheus-accent/20">
+                        Next Step &rarr;
+                    </button>
+                    <button id="wiz-submit-btn" onclick="submitProvisioning()" class="hidden px-5 py-2 rounded-lg text-sm font-medium bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 flex items-center gap-2">
+                        <i class="fa-solid fa-play"></i> Complete Provisioning
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SSH / CONSOLE MODAL ==================== -->
+    <div id="console-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-morpheus-950 border border-slate-700 rounded-xl max-w-3xl w-full shadow-2xl overflow-hidden">
+            <div class="px-4 py-3 bg-morpheus-900 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                    <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+                    <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                    <span id="ssh-modal-title" class="ml-2 text-xs font-mono text-slate-300">morpheus-ssh://root@instance</span>
+                </div>
+                <button onclick="closeConsoleModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="ssh-terminal-body" class="p-4 font-mono text-xs text-slate-200 h-80 overflow-y-auto space-y-1.5 bg-[#07090e]">
+                <!-- Populated dynamically -->
+            </div>
+            <div class="px-4 py-2.5 bg-morpheus-900 border-t border-slate-800 flex items-center gap-2">
+                <span class="text-morpheus-teal font-mono text-xs">root@morpheus:~#</span>
+                <input type="text" id="ssh-command-input" onkeydown="handleSshCommand(event)" placeholder="Type 'top', 'df -h', 'uname -a', or 'exit'..." class="flex-1 bg-transparent text-xs font-mono text-white focus:outline-none">
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+    <script>
+        // --- 1. CORE STATE & MOCK ENTERPRISE DATA ---
+        let currentWizardStep = 1;
+        let activeSshInstance = null;
+
+        const clouds = [
+            { id: 'aws', name: 'AWS US-East', type: 'Amazon Web Services', icon: 'fa-brands fa-aws', color: 'text-amber-400', bg: 'bg-amber-400/10', region: 'us-east-1', status: 'Online', cpuUtil: 64, ramUtil: 71 },
+            { id: 'vmware', name: 'VMware vSphere', type: 'Private Cloud vCenter 8', icon: 'fa-solid fa-server', color: 'text-blue-400', bg: 'bg-blue-400/10', region: 'DC-London-01', status: 'Online', cpuUtil: 52, ramUtil: 58 },
+            { id: 'azure', name: 'Azure West-EU', type: 'Microsoft Azure', icon: 'fa-brands fa-microsoft', color: 'text-sky-400', bg: 'bg-sky-400/10', region: 'westeurope', status: 'Online', cpuUtil: 38, ramUtil: 44 },
+            { id: 'k8s', name: 'On-Prem K8s', type: 'MKS Kubernetes 1.30', icon: 'fa-solid fa-dharmachakra', color: 'text-purple-400', bg: 'bg-purple-400/10', region: 'Cluster-Alpha', status: 'Online', cpuUtil: 76, ramUtil: 69 }
+        ];
+
+        let instances = [
+            { id: 'inst-101', name: 'prod-core-api-01', env: 'Production', cloud: 'AWS US-East', tech: 'Ubuntu 24.04 LTS', vcpu: 8, ram: 32, ip: '10.240.12.14', status: 'running', cost: 260 },
+            { id: 'inst-102', name: 'prod-postgres-primary', env: 'Production', cloud: 'VMware vSphere', tech: 'PostgreSQL 16 HA', vcpu: 16, ram: 64, ip: '10.180.4.22', status: 'running', cost: 410 },
+            { id: 'inst-103', name: 'eu-auth-gateway-01', env: 'Production', cloud: 'Azure West-EU', tech: 'RHEL 9 Enterprise', vcpu: 4, ram: 16, ip: '10.210.8.91', status: 'running', cost: 145 },
+            { id: 'inst-104', name: 'mks-worker-pool-04', env: 'Production', cloud: 'On-Prem K8s', tech: 'Kubernetes Worker v1.30', vcpu: 12, ram: 32, ip: '172.16.40.104', status: 'running', cost: 320 },
+            { id: 'inst-105', name: 'stage-checkout-svc', env: 'Staging', cloud: 'AWS US-East', tech: 'NGINX Ingress Node', vcpu: 4, ram: 12, ip: '10.240.19.55', status: 'running', cost: 165 },
+            { id: 'inst-106', name: 'dev-analytics-sandbox', env: 'Development', cloud: 'VMware vSphere', tech: 'Ubuntu 24.04 LTS', vcpu: 4, ram: 8, ip: '10.180.9.108', status: 'stopped', cost: 120 }
+        ];
+
+        const catalogBlueprints = [
+            { title: '3-Tier Enterprise Web App', category: 'App Blueprint', tech: 'NGINX + Node.js + PostgreSQL', cloud: 'Multi-Cloud', cost: '$340/mo', icon: 'fa-layer-group', desc: 'Full-stack application topology with automated load balancer registration, firewall rules, and DB replication.' },
+            { title: 'Morpheus Kubernetes Cluster (MKS)', category: 'Container Orchestration', tech: 'Kubernetes v1.30 + Cilium CNI', cloud: 'AWS / VMware / Bare Metal', cost: '$480/mo', icon: 'fa-dharmachakra', desc: 'CNCF-certified Kubernetes cluster with automated etcd backups, Prometheus stack, and ingress controller.' },
+            { title: 'PostgreSQL 16 HA Cluster', category: 'Database as a Service', tech: 'PostgreSQL + Patroni + HAProxy', cloud: 'Private & Public Cloud', cost: '$290/mo', icon: 'fa-database', desc: 'Automated primary-replica database cluster with point-in-time recovery and Infoblox DNS VIP.' },
+            { title: 'Hardened RHEL 9 Bastion', category: 'Compute VM', tech: 'RHEL 9 + CIS Level 2 + CrowdStrike', cloud: 'Any Connected Cloud', cost: '$95/mo', icon: 'fa-shield-halved', desc: 'Pre-hardened Linux image joined to Active Directory with automated SSH certificate rotation.' },
+            { title: 'Terraform AWS Landing Zone', category: 'IaC Blueprint', tech: 'Terraform v1.8 + AWS VPC', cloud: 'AWS US-East', cost: '$180/mo', icon: 'fa-code-branch', desc: 'Provisions isolated VPC, transit gateway attachment, KMS keys, and GuardDuty compliance baselines.' },
+            { title: 'AI/ML GPU Inference Node', category: 'Specialized Compute', tech: 'Ubuntu 24.04 + CUDA 12.4 + vLLM', cloud: 'AWS / On-Prem GPU', cost: '$620/mo', icon: 'fa-brain', desc: 'Pre-configured GPU compute node ready for private LLM hosting with Prometheus GPU exporter.' }
+        ];
+
+        const workflows = [
+            { id: 'wf-1', name: 'Day-1 CIS Hardening & CMDB Sync', type: 'Provisioning Workflow', tasks: ['Bash: OS Patching', 'Ansible: CIS Benchmark', 'REST: ServiceNow CMDB Update'], duration: '~45s' },
+            { id: 'wf-2', name: 'Zero-Downtime Rolling App Patch', type: 'Operational Workflow', tasks: ['F5: Drain Node', 'Ansible: apt/dnf upgrade', 'Healthcheck: HTTP 200', 'F5: Enable Node'], duration: '~2m 10s' },
+            { id: 'wf-3', name: 'Terraform VPC & Security Group Drift Fix', type: 'IaC Remediation', tasks: ['Terraform Plan', 'OPA Policy Check', 'Terraform Apply', 'Slack Notification'], duration: '~1m 05s' },
+            { id: 'wf-4', name: 'Nightly Dev/Test Auto-Stop Power Policy', type: 'FinOps Automation', tasks: ['Query Tag: env=dev', 'Graceful OS Shutdown', 'Update Cost Ledger'], duration: '~20s' }
+        ];
+
+        let activityLogs = [
+            { time: 'Just now', msg: 'IPAM allocated 10.240.19.55 for stage-checkout-svc', type: 'info' },
+            { time: '12m ago', msg: 'Ansible task [CIS-Hardening] succeeded on prod-core-api-01', type: 'success' },
+            { time: '41m ago', msg: 'FinOps Guidance: Right-size recommendation generated for VMware zone', type: 'warn' },
+            { time: '2h ago', msg: 'Cloud sync completed across AWS, Azure, VMware & MKS (0 drift)', type: 'info' }
+        ];
+
+        // --- 2. INITIALIZATION ---
+        window.onload = function() {
+            renderAll();
+        };
+
+        function renderAll() {
+            updateKPIs();
+            renderDashboardClouds();
+            renderActivityFeed();
+            renderInstancesTable();
+            renderCatalog();
+            renderWorkflows();
+            renderInfrastructureDetails();
+            renderFinOps();
+        }
+
+        // --- 3. NAVIGATION & RESPONSIVE SIDEBAR ---
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            sidebar.classList.toggle('-translate-x-full');
+            backdrop.classList.toggle('hidden');
+        }
+
+        function switchTab(tabName) {
+            // Hide all sections
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            // Show selected section
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+            // Update nav buttons
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-morpheus-accent/15', 'text-morpheus-accent', 'border', 'border-morpheus-accent/30');
+                btn.classList.add('text-slate-400');
+            });
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.classList.remove('text-slate-400');
+            activeBtn.classList.add('bg-morpheus-accent/15', 'text-morpheus-accent', 'border', 'border-morpheus-accent/30');
+
+            // Update Header Title
+            const titles = {
+                dashboard: 'Operations Dashboard',
+                provisioning: 'Instances & Workload Provisioning',
+                catalog: 'Self-Service Blueprint Catalog',
+                automation: 'Automation Workflows & Tasks',
+                infrastructure: 'Clouds, Zones & Kubernetes Clusters',
+                finops: 'FinOps Cost Analytics & Guidance'
+            };
+            document.getElementById('header-title').textContent = titles[tabName];
+
+            // Close mobile sidebar if open
+            if (window.innerWidth < 1024) {
+                const sidebar = document.getElementById('sidebar');
+                if (!sidebar.classList.contains('-translate-x-full')) {
+                    toggleSidebar();
+                }
+            }
+        }
+
+        // --- 4. DASHBOARD & METRICS RENDERING ---
+        function updateKPIs() {
+            const totalInstances = instances.length;
+            const totalVcpu = instances.reduce((acc, i) => acc + i.vcpu, 0);
+            const totalRam = instances.reduce((acc, i) => acc + i.ram, 0);
+            const totalCost = instances.reduce((acc, i) => acc + i.cost, 0);
+
+            document.getElementById('kpi-instances').textContent = totalInstances;
+            document.getElementById('instance-badge').textContent = totalInstances;
+            document.getElementById('kpi-compute').innerHTML = `${totalVcpu} <span class="text-sm font-normal text-slate-400">vCPU</span>`;
+            document.getElementById('kpi-ram').textContent = `${totalRam} GB Memory Reserved`;
+            document.getElementById('kpi-cost').textContent = `$${totalCost.toLocaleString()}`;
+            document.getElementById('finops-total').textContent = `$${totalCost.toLocaleString()}.00`;
+        }
+
+        function renderDashboardClouds() {
+            const container = document.getElementById('dashboard-clouds-grid');
+            container.innerHTML = clouds.map(c => {
+                const count = instances.filter(i => i.cloud === c.name).length;
+                return `
+                    <div class="bg-morpheus-950/80 border border-slate-800/90 rounded-xl p-4 hover:border-slate-700 transition">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-lg ${c.bg} ${c.color} flex items-center justify-center text-base">
+                                    <i class="${c.icon}"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-sm font-semibold text-white">${c.name}</h4>
+                                    <span class="text-[11px] text-slate-400">${c.type}</span>
+                                </div>
+                            </div>
+                            <span class="text-xs font-semibold bg-morpheus-800 text-white px-2.5 py-1 rounded-md">${count} VMs</span>
+                        </div>
+                        <div class="space-y-2 text-[11px]">
+                            <div>
+                                <div class="flex justify-between text-slate-400 mb-1"><span>CPU Allocation</span><span>${c.cpuUtil}%</span></div>
+                                <div class="w-full bg-morpheus-800 h-1.5 rounded-full overflow-hidden">
+                                    <div class="bg-morpheus-accent h-full rounded-full" style="width: ${c.cpuUtil}%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-slate-400 mb-1"><span>Memory Utilization</span><span>${c.ramUtil}%</span></div>
+                                <div class="w-full bg-morpheus-800 h-1.5 rounded-full overflow-hidden">
+                                    <div class="bg-morpheus-teal h-full rounded-full" style="width: ${c.ramUtil}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderActivityFeed() {
+            const feed = document.getElementById('activity-feed');
+            feed.innerHTML = activityLogs.map(log => {
+                const dotColor = log.type === 'success' ? 'bg-emerald-400' : (log.type === 'warn' ? 'bg-amber-400' : 'bg-morpheus-accent');
+                return `
+                    <div class="flex items-start gap-2.5 pb-2.5 border-b border-slate-800/60 last:border-none">
+                        <span class="w-2 h-2 rounded-full ${dotColor} mt-1.5 shrink-0"></span>
+                        <div class="flex-1">
+                            <p class="text-slate-300 leading-snug">${log.msg}</p>
+                            <span class="text-[10px] text-slate-500 font-mono">${log.time}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function addLog(msg, type = 'info') {
+            activityLogs.unshift({ time: 'Just now', msg, type });
+            if (activityLogs.length > 12) activityLogs.pop();
+            renderActivityFeed();
+        }
+
+        // --- 5. INSTANCES TABLE & LIFECYCLE CONTROLS ---
+        function getStatusBadge(status) {
+            if (status === 'running') {
+                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Running
+                </span>`;
+            } else if (status === 'provisioning') {
+                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-morpheus-accent/15 text-morpheus-accent border border-morpheus-accent/20">
+                    <i class="fa-solid fa-circle-notch fa-spin text-[10px]"></i> Provisioning
+                </span>`;
+            } else {
+                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-700/40 text-slate-400 border border-slate-700">
+                    <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span> Stopped
+                </span>`;
+            }
+        }
+
+        function renderInstancesTable() {
+            const search = (document.getElementById('instance-search')?.value || '').toLowerCase();
+            const cloudFilter = document.getElementById('cloud-filter')?.value || 'ALL';
+
+            const filtered = instances.filter(inst => {
+                const matchesSearch = inst.name.toLowerCase().includes(search) || inst.tech.toLowerCase().includes(search) || inst.ip.includes(search);
+                const matchesCloud = cloudFilter === 'ALL' || inst.cloud === cloudFilter;
+                return matchesSearch && matchesCloud;
+            });
+
+            // Dashboard preview table (top 5)
+            const dashTbody = document.getElementById('dashboard-instances-tbody');
+            dashTbody.innerHTML = instances.slice(0, 5).map(inst => `
+                <tr class="hover:bg-morpheus-800/40 transition">
+                    <td class="py-3 px-3 font-medium text-white">${inst.name}</td>
+                    <td class="py-3 px-3 text-slate-400 text-xs">${inst.cloud}</td>
+                    <td class="py-3 px-3 text-slate-300 text-xs">${inst.tech}</td>
+                    <td class="py-3 px-3 font-mono text-xs text-slate-400">${inst.ip}</td>
+                    <td class="py-3 px-3">${getStatusBadge(inst.status)}</td>
+                    <td class="py-3 px-3 text-right font-mono text-xs text-slate-300">$${inst.cost}/mo</td>
+                </tr>
+            `).join('');
+
+            // Full Provisioning View table
+            const fullTbody = document.getElementById('full-instances-tbody');
+            fullTbody.innerHTML = filtered.map(inst => `
+                <tr class="hover:bg-morpheus-800/40 transition">
+                    <td class="py-3.5 px-4">
+                        <div class="font-medium text-white">${inst.name}</div>
+                        <span class="text-[11px] text-slate-400">${inst.env}</span>
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-300 text-xs">${inst.cloud}</td>
+                    <td class="py-3.5 px-4">
+                        <div class="text-xs text-slate-200">${inst.tech}</div>
+                        <div class="text-[11px] text-slate-400">${inst.vcpu} vCPU &bull; ${inst.ram} GB RAM</div>
+                    </td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-morpheus-accent">${inst.ip}</td>
+                    <td class="py-3.5 px-4">${getStatusBadge(inst.status)}</td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-300">$${inst.cost}/mo</td>
+                    <td class="py-3.5 px-4 text-right">
+                        <div class="inline-flex items-center gap-1.5">
+                            <button onclick="openSshConsole('${inst.id}')" title="Web SSH Console" class="p-2 rounded-lg bg-morpheus-800 hover:bg-morpheus-700 text-slate-300 hover:text-white transition">
+                                <i class="fa-solid fa-terminal text-xs"></i>
+                            </button>
+                            <button onclick="togglePowerState('${inst.id}')" title="${inst.status === 'running' ? 'Stop Instance' : 'Start Instance'}" class="p-2 rounded-lg bg-morpheus-800 hover:bg-morpheus-700 ${inst.status === 'running' ? 'text-amber-400' : 'text-emerald-400'} transition">
+                                <i class="fa-solid ${inst.status === 'running' ? 'fa-stop' : 'fa-play'} text-xs"></i>
+                            </button>
+                            <button onclick="deleteInstance('${inst.id}')" title="Teardown & Delete" class="p-2 rounded-lg bg-morpheus-800 hover:bg-rose-900/60 text-rose-400 transition">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function togglePowerState(id) {
+            const inst = instances.find(i => i.id === id);
+            if (!inst) return;
+            inst.status = inst.status === 'running' ? 'stopped' : 'running';
+            renderAll();
+            showToast(`Instance "${inst.name}" is now ${inst.status.toUpperCase()}.`, 'info');
+            addLog(`Power state changed to [${inst.status}] for ${inst.name}`, 'info');
+        }
+
+        function deleteInstance(id) {
+            const idx = instances.findIndex(i => i.id === id);
+            if (idx === -1) return;
+            const removed = instances.splice(idx, 1)[0];
+            renderAll();
+            showToast(`Teardown complete: "${removed.name}" deleted and IP ${removed.ip} released.`, 'warn');
+            addLog(`Teardown workflow released IP ${removed.ip} from ${removed.name}`, 'warn');
+        }
+
+        // --- 6. SERVICE CATALOG ---
+        function renderCatalog() {
+            const grid = document.getElementById('catalog-grid');
+            grid.innerHTML = catalogBlueprints.map((item, index) => `
+                <div class="glass-panel rounded-xl p-5 flex flex-col justify-between hover:border-morpheus-accent/50 transition group">
+                    <div>
+                        <div class="flex items-start justify-between gap-3 mb-3">
+                            <div class="w-10 h-10 rounded-xl bg-morpheus-accent/15 text-morpheus-accent flex items-center justify-center text-lg group-hover:scale-105 transition">
+                                <i class="fa-solid ${item.icon}"></i>
+                            </div>
+                            <span class="text-[11px] font-medium bg-morpheus-800 text-slate-300 px-2.5 py-1 rounded-md">${item.category}</span>
+                        </div>
+                        <h3 class="font-semibold text-white text-base mb-1">${item.title}</h3>
+                        <p class="text-xs text-slate-400 leading-relaxed mb-4">${item.desc}</p>
+                    </div>
+                    <div class="pt-4 border-t border-slate-800/80 space-y-3">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-slate-400"><i class="fa-solid fa-cloud mr-1"></i> ${item.cloud}</span>
+                            <span class="font-mono font-semibold text-morpheus-teal">${item.cost}</span>
+                        </div>
+                        <button onclick="orderFromCatalog(${index})" class="w-full py-2 rounded-lg bg-morpheus-800 hover:bg-morpheus-accent text-white text-xs font-medium transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-rocket"></i> Order Blueprint
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function orderFromCatalog(idx) {
+            const bp = catalogBlueprints[idx];
+            openProvisionModal();
+            document.getElementById('prov-name').value = bp.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 18) + '-01';
+            showToast(`Loaded "${bp.title}" into Provisioning Wizard.`, 'info');
+        }
+
+        // --- 7. AUTOMATION WORKFLOWS & CONSOLE ---
+        function renderWorkflows() {
+            const list = document.getElementById('workflows-list');
+            list.innerHTML = workflows.map(wf => `
+                <div class="bg-morpheus-950/90 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="font-semibold text-white text-sm">${wf.name}</span>
+                            <span class="text-[10px] bg-purple-500/15 text-purple-300 border border-purple-500/20 px-2 py-0.5 rounded">${wf.type}</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+                            ${wf.tasks.map((t, i) => `
+                                <span class="bg-morpheus-800 px-2 py-0.5 rounded font-mono text-slate-300">${t}</span>
+                                ${i < wf.tasks.length - 1 ? '<i class="fa-solid fa-arrow-right text-[9px] text-slate-600"></i>' : ''}
+                            `).join('')}
+                        </div>
+                    </div>
+                    <button onclick="runWorkflow('${wf.id}')" class="px-3.5 py-2 rounded-lg bg-morpheus-accent hover:bg-morpheus-accentHover text-white text-xs font-medium shrink-0 flex items-center gap-2 self-start sm:self-center">
+                        <i class="fa-solid fa-play"></i> Execute
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function runWorkflow(wfId) {
+            const wf = workflows.find(w => w.id === wfId);
+            if (!wf) return;
+            const consoleEl = document.getElementById('workflow-console');
+            const timestamp = new Date().toLocaleTimeString();
+
+            consoleEl.innerHTML += `<div class="text-morpheus-accent mt-2">[${timestamp}] >>> Starting Workflow: ${wf.name}</div>`;
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+
+            wf.tasks.forEach((task, index) => {
+                setTimeout(() => {
+                    consoleEl.innerHTML += `<div class="text-slate-300">  [Phase ${index + 1}/${wf.tasks.length}] Executing ${task}... <span class="text-emerald-400">OK</span></div>`;
+                    consoleEl.scrollTop = consoleEl.scrollHeight;
+
+                    if (index === wf.tasks.length - 1) {
+                        consoleEl.innerHTML += `<div class="text-emerald-400 font-semibold">[COMPLETE] Workflow "${wf.name}" finished with exit code 0.</div>`;
+                        consoleEl.scrollTop = consoleEl.scrollHeight;
+                        showToast(`Workflow "${wf.name}" completed successfully.`, 'success');
+                        addLog(`Executed automation workflow: ${wf.name}`, 'success');
+                    }
+                }, (index + 1) * 650);
+            });
+        }
+
+        function clearConsole() {
+            document.getElementById('workflow-console').innerHTML = `<div class="text-slate-500"># Console cleared. Ready for execution...</div>`;
+        }
+
+        // --- 8. INFRASTRUCTURE & FINOPS ---
+        function renderInfrastructureDetails() {
+            const grid = document.getElementById('clouds-detail-grid');
+            grid.innerHTML = clouds.map(c => `
+                <div class="glass-panel rounded-xl p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl ${c.bg} ${c.color} flex items-center justify-center text-xl">
+                                <i class="${c.icon}"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold text-white text-base">${c.name}</h3>
+                                <p class="text-xs text-slate-400">${c.type} &bull; Region: <span class="font-mono text-slate-300">${c.region}</span></p>
+                            </div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                            ${c.status}
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3 bg-morpheus-950/80 p-3 rounded-lg border border-slate-800/80 text-center">
+                        <div>
+                            <span class="text-[11px] text-slate-400 block">CPU Load</span>
+                            <span class="text-sm font-bold text-white">${c.cpuUtil}%</span>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-400 block">Memory</span>
+                            <span class="text-sm font-bold text-white">${c.ramUtil}%</span>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-400 block">API Sync</span>
+                            <span class="text-sm font-bold text-morpheus-teal">5m Interval</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderFinOps() {
+            const totalCost = instances.reduce((acc, i) => acc + i.cost, 0) || 1;
+            const barsContainer = document.getElementById('finops-bars');
+
+            barsContainer.innerHTML = clouds.map(c => {
+                const cloudSpend = instances.filter(i => i.cloud === c.name).reduce((acc, i) => acc + i.cost, 0);
+                const pct = Math.round((cloudSpend / totalCost) * 100);
+                return `
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="font-medium text-white">${c.name}</span>
+                            <span class="font-mono text-slate-300">$${cloudSpend.toLocaleString()}/mo (${pct}%)</span>
+                        </div>
+                        <div class="w-full bg-morpheus-950 h-2.5 rounded-full overflow-hidden border border-slate-800">
+                            <div class="bg-gradient-to-r from-morpheus-accent to-morpheus-teal h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('guidance-cards').innerHTML = `
+                <div class="bg-morpheus-950 border border-amber-500/30 rounded-xl p-4 flex items-start justify-between gap-3">
+                    <div>
+                        <span class="text-[11px] font-semibold uppercase text-amber-400">Right-Size Opportunity</span>
+                        <h4 class="text-sm font-semibold text-white mt-0.5">Downsize prod-core-api-01</h4>
+                        <p class="text-xs text-slate-400 mt-1">Average CPU utilization is 14% over 14 days. Moving from 8 vCPU to 4 vCPU saves <strong class="text-emerald-400">$130/mo</strong>.</p>
+                    </div>
+                    <button onclick="showToast('Right-sizing task queued for maintenance window.', 'success')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-medium shrink-0">
+                        Apply
+                    </button>
+                </div>
+                <div class="bg-morpheus-950 border border-morpheus-teal/30 rounded-xl p-4 flex items-start justify-between gap-3">
+                    <div>
+                        <span class="text-[11px] font-semibold uppercase text-morpheus-teal">Power Schedule Policy</span>
+                        <h4 class="text-sm font-semibold text-white mt-0.5">Auto-Park Staging Workloads</h4>
+                        <p class="text-xs text-slate-400 mt-1">Enabling weekend shutdown on Staging nodes reduces monthly AWS spend by <strong class="text-emerald-400">$85/mo</strong>.</p>
+                    </div>
+                    <button onclick="showToast('Weekend power schedule attached to Staging group.', 'success')" class="px-3 py-1.5 rounded-lg bg-morpheus-teal/20 hover:bg-morpheus-teal/30 text-morpheus-teal text-xs font-medium shrink-0">
+                        Enable
+                    </button>
+                </div>
+            `;
+        }
+
+        // --- 9. PROVISIONING WIZARD LOGIC ---
+        function openProvisionModal() {
+            currentWizardStep = 1;
+            updateWizardUI();
+            document.getElementById('provision-modal').classList.remove('hidden');
+        }
+
+        function closeProvisionModal() {
+            document.getElementById('provision-modal').classList.add('hidden');
+        }
+
+        function updateWizardUI() {
+            [1, 2, 3].forEach(step => {
+                document.getElementById(`wizard-step-${step}`).classList.toggle('hidden', step !== currentWizardStep);
+                const ind = document.getElementById(`step-ind-${step}`);
+                if (step === currentWizardStep) {
+                    ind.classList.add('border-morpheus-accent', 'text-morpheus-accent');
+                    ind.classList.remove('border-transparent', 'text-slate-500');
+                } else {
+                    ind.classList.remove('border-morpheus-accent', 'text-morpheus-accent');
+                    ind.classList.add('border-transparent', 'text-slate-500');
+                }
+            });
+
+            document.getElementById('wiz-back-btn').classList.toggle('hidden', currentWizardStep === 1);
+            document.getElementById('wiz-next-btn').classList.toggle('hidden', currentWizardStep === 3);
+            document.getElementById('wiz-submit-btn').classList.toggle('hidden', currentWizardStep !== 3);
+
+            if (currentWizardStep === 3) {
+                populateWizardSummary();
+            }
+        }
+
+        function wizardNext() {
+            if (currentWizardStep === 1) {
+                const nameInput = document.getElementById('prov-name');
+                if (!nameInput.value.trim()) {
+                    nameInput.value = `morpheus-node-${Math.floor(100 + Math.random() * 900)}`;
+                }
+            }
+            if (currentWizardStep < 3) {
+                currentWizardStep++;
+                updateWizardUI();
+            }
+        }
+
+        function wizardPrev() {
+            if (currentWizardStep > 1) {
+                currentWizardStep--;
+                updateWizardUI();
+            }
+        }
+
+        function getSelectedPlanDetails() {
+            const selected = document.querySelector('input[name="prov-plan"]:checked').value;
+            // Highlight active plan card
+            document.querySelectorAll('#plan-selector label').forEach(lbl => {
+                const radio = lbl.querySelector('input');
+                if (radio.checked) {
+                    lbl.classList.add('border-morpheus-accent', 'bg-morpheus-accent/10');
+                    lbl.classList.remove('border-slate-700', 'bg-morpheus-950');
+                } else {
+                    lbl.classList.remove('border-morpheus-accent', 'bg-morpheus-accent/10');
+                    lbl.classList.add('border-slate-700', 'bg-morpheus-950');
+                }
+            });
+
+            if (selected === 'medium') return { vcpu: 4, ram: 16, cost: 120, label: '4 vCPU / 16 GB RAM' };
+            if (selected === 'large') return { vcpu: 8, ram: 32, cost: 260, label: '8 vCPU / 32 GB RAM' };
+            return { vcpu: 2, ram: 4, cost: 45, label: '2 vCPU / 4 GB RAM' };
+        }
+
+        function updateWizardEstimate() {
+            getSelectedPlanDetails();
+        }
+
+        function populateWizardSummary() {
+            const plan = getSelectedPlanDetails();
+            document.getElementById('rev-name').textContent = document.getElementById('prov-name').value.trim();
+            document.getElementById('rev-cloud').textContent = document.getElementById('prov-cloud').value;
+            document.getElementById('rev-tech').textContent = document.getElementById('prov-tech').value;
+            document.getElementById('rev-spec').textContent = plan.label;
+            document.getElementById('rev-cost').textContent = `$${plan.cost}.00/mo`;
+        }
+
+        function submitProvisioning() {
+            const name = document.getElementById('prov-name').value.trim();
+            const cloud = document.getElementById('prov-cloud').value;
+            const env = document.getElementById('prov-env').value;
+            const tech = document.getElementById('prov-tech').value;
+            const plan = getSelectedPlanDetails();
+            const randomIp = `10.240.${Math.floor(10 + Math.random() * 200)}.${Math.floor(10 + Math.random() * 240)}`;
+
+            const newInst = {
+                id: 'inst-' + Date.now(),
+                name,
+                env,
+                cloud,
+                tech,
+                vcpu: plan.vcpu,
+                ram: plan.ram,
+                ip: randomIp,
+                status: 'provisioning',
+                cost: plan.cost
+            };
+
+            instances.unshift(newInst);
+            closeProvisionModal();
+            renderAll();
+            showToast(`Provisioning started for "${name}" on ${cloud}...`, 'info');
+            addLog(`Started provisioning pipeline for ${name} (${cloud})`, 'info');
+
+            // Simulate transition from provisioning -> running
+            setTimeout(() => {
+                newInst.status = 'running';
+                renderAll();
+                showToast(`Instance "${name}" is now ONLINE (${randomIp}).`, 'success');
+                addLog(`Instance ${name} passed healthchecks and is now RUNNING`, 'success');
+            }, 3000);
+        }
+
+        // --- 10. WEB SSH CONSOLE MODAL ---
+        function openSshConsole(instId) {
+            const inst = instances.find(i => i.id === instId);
+            if (!inst) return;
+            activeSshInstance = inst;
+            document.getElementById('ssh-modal-title').textContent = `morpheus-ssh://root@${inst.name} (${inst.ip})`;
+            document.getElementById('ssh-terminal-body').innerHTML = `
+                <div class="text-morpheus-teal">Morpheus Secure Web Console Gateway v7.0</div>
+                <div class="text-slate-400">Connected to ${inst.name} [${inst.tech}] via encrypted tunnel...</div>
+                <div class="text-slate-400 mb-2">Type <span class="text-white">help</span> for available simulated commands.</div>
+            `;
+            document.getElementById('console-modal').classList.remove('hidden');
+            document.getElementById('ssh-command-input').focus();
+        }
+
+        function closeConsoleModal() {
+            document.getElementById('console-modal').classList.add('hidden');
+        }
+
+        function handleSshCommand(e) {
+            if (e.key !== 'Enter') return;
+            const input = e.target;
+            const cmd = input.value.trim();
+            if (!cmd) return;
+            input.value = '';
+
+            const body = document.getElementById('ssh-terminal-body');
+            body.innerHTML += `<div><span class="text-morpheus-teal">root@${activeSshInstance.name}:~#</span> <span class="text-white">${cmd}</span></div>`;
+
+            if (cmd === 'exit') {
+                closeConsoleModal();
+                return;
+            } else if (cmd === 'help') {
+                body.innerHTML += `<div class="text-slate-300">Available commands: top, df -h, uname -a, uptime, exit</div>`;
+            } else if (cmd === 'uname -a') {
+                body.innerHTML += `<div class="text-slate-300">Linux ${activeSshInstance.name} 6.8.0-45-generic #45-Ubuntu SMP x86_64 GNU/Linux</div>`;
+            } else if (cmd === 'df -h') {
+                body.innerHTML += `<div class="text-slate-300 whitespace-pre">Filesystem      Size  Used Avail Use% Mounted on\n/dev/nvme0n1p1   80G   18G   62G  23% /</div>`;
+            } else if (cmd === 'uptime' || cmd === 'top') {
+                body.innerHTML += `<div class="text-slate-300"> 08:13:02 up 14 days,  3:22,  1 user,  load average: 0.18, 0.22, 0.19</div>`;
+            } else {
+                body.innerHTML += `<div class="text-amber-400">bash: ${cmd}: simulated shell command executed (exit 0)</div>`;
+            }
+            body.scrollTop = body.scrollHeight;
+        }
+
+        // --- 11. CUSTOM TOAST NOTIFICATIONS ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'border-morpheus-accent/50 bg-morpheus-900 text-slate-200',
+                success: 'border-emerald-500/50 bg-morpheus-900 text-emerald-300',
+                warn: 'border-amber-500/50 bg-morpheus-900 text-amber-300'
+            };
+            const icons = {
+                info: 'fa-circle-info text-morpheus-accent',
+                success: 'fa-circle-check text-emerald-400',
+                warn: 'fa-triangle-exclamation text-amber-400'
+            };
+
+            toast.className = `pointer-events-auto border ${colors[type]} px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-xs font-medium transition-all duration-300`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]} text-base"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
